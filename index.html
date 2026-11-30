@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코딩수업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sunn-us/SUIT/fonts/static/woff2/SUIT.css">
+<style>
+  :root {
+    --cream: #FBF5E6;
+    --card: #FFFDF7;
+    --ink: #2B2620;
+    --muted: #9A8F7E;
+    --line: #EADFC8;
+    --accent: #E2582F;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'SUIT', -apple-system, sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 72px 24px 96px;
+  }
+  main { max-width: 880px; margin: 0 auto; }
+  h1 {
+    font-size: clamp(36px, 6vw, 56px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 40px;
+  }
+  h1 span { color: var(--accent); }
+  ul {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 22px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    color: inherit;
+    text-decoration: none;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
+  }
+  a .no {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    min-width: 22px;
+  }
+  a .name { flex: 1; }
+  a .arrow {
+    color: var(--muted);
+    font-size: 18px;
+    transition: color .15s, transform .15s;
+  }
+  a:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -12px rgba(226, 88, 47, .45);
+  }
+  a:hover .arrow { color: var(--accent); transform: translate(2px, -2px); }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>코딩수업<span>.</span></h1>
+  <ul>
+    <li><a href="https://jewonr.github.io/secret-base-game/"><span class="no">01</span><span class="name">비밀기지 무쌍</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/updown-game/"><span class="no">02</span><span class="name">업다운 게임</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/planet-landing-sim/"><span class="no">03</span><span class="name">행성 착륙 시뮬레이션</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/voxel-secret-base/"><span class="no">04</span><span class="name">복셀 시크릿 베이스</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/jinsu-game/"><span class="no">05</span><span class="name">진수 변환 게임</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/jinsu-game/easy.html"><span class="no">06</span><span class="name">진수 변환 게임 · 이지</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/color-hunt/"><span class="no">07</span><span class="name">색깔 사냥</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/dragon-knight/"><span class="no">08</span><span class="name">용과 기사</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/landing-mission/"><span class="no">09</span><span class="name">행성 착륙 미션</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/block-web/"><span class="no">10</span><span class="name">블록 웹</span><span class="arrow">↗</span></a></li>
+    <li><a href="https://jewonr.github.io/block-3d/"><span class="no">11</span><span class="name">블록 3D</span><span class="arrow">↗</span></a></li>
+  </ul>
+</main>
+</body>
+</html>
