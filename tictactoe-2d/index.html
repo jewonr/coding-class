@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>좌표 틱택토</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/* VOICE 쉬는 시간 공책 낙서 대결 / IDEA 모눈 공책 위 좌표평면에 마커로 O·X / PICTURE 공책 보드 자체 / COLOUR 노랑 책상, 흰 모눈, 빨강·파랑 마커 / TYPE Cafe24 당당해체(눈누) + Pretendard */
+@font-face{font-family:'Cafe24Dangdanghae';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.2/Cafe24Dangdanghae.woff') format('woff');font-weight:normal;font-display:swap}
+:root{color-scheme:light;--desk:#ffd54a;--paper:#fffefa;--ink:#1f2430;--mut:#6b6455;--o:#e63946;--x:#1d4ed8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 1px 1px,#0000000d 1px,transparent 1.5px) 0 0/14px 14px,var(--desk);color:var(--ink);font:16px/1.5 Pretendard,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:18px max(4vw,16px) 6px;max-width:1240px;margin:0 auto}
+h1{margin:0;margin-inline-end:auto;font:400 clamp(32px,4.4vw,46px)/1 'Cafe24Dangdanghae',Pretendard,sans-serif;transform:rotate(-1.5deg)}
+h1 .o{color:var(--o)}h1 .x{color:var(--x)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+select,button,input{font:inherit;color:inherit}
+select,.b{height:44px;border-radius:10px;border:2px solid var(--ink);background:var(--paper);padding:0 12px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+.b:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.b.k{background:var(--ink);color:#fff}
+:focus-visible{outline:3px solid var(--x);outline-offset:2px}
+</style>
+<header class="top">
+  <h1><span class="o">O</span> 좌표 틱택토 <span class="x">X</span></h1>
+  <div class="ctl">
+    <select id="sz" aria-label="판"><option value="1">−1 ~ 1 · 3목</option><option value="2">−2 ~ 2 · 4목</option><option value="3">−3 ~ 3 · 4목</option></select>
+    <select id="mode" aria-label="상대"><option value="2">2인</option><option value="ai">컴퓨터</option></select>
+    <button class="b" id="undo">되돌리기</button>
+    <button class="b k" id="new">새 게임</button>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:10px max(4vw,16px) 32px;max-width:1240px;margin:0 auto;align-items:start}
+.note{position:relative;aspect-ratio:1;width:100%;max-width:calc(100vh - 110px);justify-self:center;background:var(--paper);border-radius:6px;box-shadow:0 2px 0 #0002,8px 10px 0 #0000001f;transform:rotate(.6deg)}
+.note::before{content:"";position:absolute;left:50%;top:-14px;width:120px;height:30px;margin-left:-60px;background:#ffffffb0;border:1px solid #0001;transform:rotate(-3deg)}
+.note canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:14px;box-shadow:4px 4px 0 var(--ink)}
+.turn{display:flex;align-items:center;gap:12px;font:400 30px/1 'Cafe24Dangdanghae',Pretendard,sans-serif}
+.turn .m{font-size:44px;width:44px;text-align:center}
+.inp{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;font-weight:800}
+.inp input{height:48px;border-radius:10px;border:2px solid var(--ink);background:#fff;text-align:center;font-size:20px;font-weight:800;width:100%}
+.inp .b{height:48px}
+.hist{margin:0;padding:0;list-style:none;columns:2;column-gap:12px;font-variant-numeric:tabular-nums}
+.hist li{display:flex;gap:6px;padding:3px 0;break-inside:avoid}
+.hist .m{font:400 18px/1.2 'Cafe24Dangdanghae',sans-serif;width:16px}
+.score{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font-weight:700;color:var(--mut)}
+.score b{display:block;font:400 30px/1.1 'Cafe24Dangdanghae',sans-serif;color:var(--ink)}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.note{max-width:none}}
+</style>
+<main class="wrap">
+  <div class="note" id="note"><canvas id="cv"></canvas></div>
+  <aside class="side">
+    <div class="card turn" id="turn"><span class="m"></span><span></span></div>
+    <form class="card inp" id="form" autocomplete="off">
+      <span>x</span><input id="ix" type="number" inputmode="numeric" step="1" aria-label="x">
+      <span>y</span><input id="iy" type="number" inputmode="numeric" step="1" aria-label="y">
+      <button class="b k" type="submit">두기</button>
+    </form>
+    <div class="card score"><div><b id="so">0</b>O</div><div><b id="sd">0</b>무</div><div><b id="sx">0</b>X</div></div>
+    <div class="card"><ol class="hist" id="hist"></ol></div>
+  </aside>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d'),note=$('#note');
+const COL=['#e63946','#1d4ed8'],MK=['O','X'];
+let R=1,K=3,B=new Map(),H=[],turn=0,over=null,hover=null,Wd=0,c=0,score=[0,0,0],LINES=[];
+const key=(x,y)=>x+','+y;
+function mkLines(){const L=[];for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]])for(let x=-R;x<=R;x++)for(let y=-R;y<=R;y++){const l=[];for(let k=0;k<K;k++){const a=x+dx*k,b=y+dy*k;if(Math.abs(a)>R||Math.abs(b)>R)break;l.push([a,b])}if(l.length===K)L.push(l)}return L}
+function newGame(){
+  R=+$('#sz').value;K=R===1?3:4;B=new Map();H=[];turn=0;over=null;LINES=mkLines();
+  for(const id of['ix','iy']){const e=$('#'+id);e.min=-R;e.max=R;e.value=''}
+  ui();draw();
+}
+function check(){
+  for(const l of LINES){const v=B.get(key(...l[0]));if(v!==undefined&&l.every(p=>B.get(key(...p))===v))return{w:v,line:l}}
+  if(B.size===(2*R+1)**2)return{w:null};return null;
+}
+function play(x,y){
+  if(over||Math.abs(x)>R||Math.abs(y)>R||B.has(key(x,y)))return;
+  B.set(key(x,y),turn);H.push({x,y,p:turn,j:[Math.random(),Math.random(),Math.random(),Math.random()]});turn=1-turn;over=check();
+  if(over){score[over.w==null?2:over.w]++}
+  ui();draw();
+  if(!over&&$('#mode').value==='ai'&&turn===1)setTimeout(ai,380);
+}
+function ai(){
+  if(over||turn!==1)return;
+  const E=[];for(let x=-R;x<=R;x++)for(let y=-R;y<=R;y++)if(!B.has(key(x,y)))E.push([x,y]);
+  const cnt=(l,v)=>l.reduce((s,p)=>s+(B.get(key(...p))===v),0),has=(l,p)=>l.some(q=>q[0]===p[0]&&q[1]===p[1]);
+  const fin=v=>E.find(p=>LINES.some(l=>has(l,p)&&cnt(l,v)===K-1&&cnt(l,1-v)===0));
+  let pick=fin(1)||fin(0);
+  if(!pick){let bs=-1;for(const p of E){let s=Math.random()*.5-(Math.abs(p[0])+Math.abs(p[1]))*.05;
+    for(const l of LINES){if(!has(l,p))continue;const a=cnt(l,1),b=cnt(l,0);if(b===0)s+=10**a;if(a===0)s+=.9*10**b}
+    if(s>bs){bs=s;pick=p}}}
+  play(...pick);
+}
+function ui(){
+  const t=$('#turn'),m=t.querySelector('.m');
+  if(over){m.textContent=over.w==null?'–':MK[over.w];m.style.color=over.w==null?'#6b6455':COL[over.w];t.lastElementChild.textContent=over.w==null?'무승부':'승리!'}
+  else{m.textContent=MK[turn];m.style.color=COL[turn];t.lastElementChild.textContent='차례'}
+  $('#so').textContent=score[0];$('#sx').textContent=score[1];$('#sd').textContent=score[2];
+  $('#hist').innerHTML=H.map(h=>`<li><span class="m" style="color:${COL[h.p]}">${MK[h.p]}</span>(${h.x}, ${h.y})</li>`).join('');
+}
+const P=(x,y)=>[(x+R+1)*c,(R+1-y)*c];
+function size(){const r=note.getBoundingClientRect(),d=devicePixelRatio||1;Wd=r.width;cv.width=Math.round(Wd*d);cv.height=Math.round(Wd*d);ctx.setTransform(d,0,0,d,0,0);draw()}
+function draw(){
+  if(!Wd)return;c=Wd/(2*R+2);
+  ctx.clearRect(0,0,Wd,Wd);
+  const g=c/4;ctx.strokeStyle='#d6e4f2';ctx.lineWidth=1;
+  for(let v=g;v<Wd;v+=g){ctx.beginPath();ctx.moveTo(v,0);ctx.lineTo(v,Wd);ctx.stroke();ctx.beginPath();ctx.moveTo(0,v);ctx.lineTo(Wd,v);ctx.stroke()}
+  ctx.strokeStyle='#a9c3dd';ctx.lineWidth=1.4;
+  for(let i=-R;i<=R;i++){let[a,b]=P(i,-R-.5),[e,f]=P(i,R+.5);ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(e,f);ctx.stroke();[a,b]=P(-R-.5,i);[e,f]=P(R+.5,i);ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(e,f);ctx.stroke()}
+  ctx.strokeStyle='#1f2430';ctx.fillStyle='#1f2430';ctx.lineWidth=2.5;ctx.lineCap='round';
+  const arrow=(x1,y1,x2,y2)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();const an=Math.atan2(y2-y1,x2-x1);ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-12*Math.cos(an-.4),y2-12*Math.sin(an-.4));ctx.moveTo(x2,y2);ctx.lineTo(x2-12*Math.cos(an+.4),y2-12*Math.sin(an+.4));ctx.stroke()};
+  const o=P(0,0);arrow(c*.25,o[1],Wd-c*.2,o[1]);arrow(o[0],Wd-c*.25,o[0],c*.2);
+  const fs=Math.max(13,Math.min(22,c*.28));
+  ctx.font=`700 ${fs}px Pretendard,sans-serif`;ctx.fillStyle='#4a4a55';
+  const off=c*.4;for(let i=-R;i<=R;i++){if(!i)continue;const[a,b]=P(i,0);ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(i,a+off*.55,b+off*.55);const[e,f]=P(0,i);ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText(i,e-off*.55,f-off*.55)}
+  ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText('O',o[0]-off*.55,o[1]+off*.55);
+  ctx.font=`400 ${fs*1.5}px 'Cafe24Dangdanghae',Pretendard,sans-serif`;ctx.fillStyle='#1f2430';
+  ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText('x',Wd-c*.2,o[1]-6);ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('y',o[0]+10,c*.15);
+  for(let x=-R;x<=R;x++)for(let y=-R;y<=R;y++){if(B.has(key(x,y)))continue;const[a,b]=P(x,y);ctx.beginPath();ctx.arc(a,b,3.5,0,7);ctx.fillStyle='#1f243055';ctx.fill()}
+  H.forEach((h,i)=>mark(h,i===H.length-1&&!over));
+  if(hover&&!over&&!B.has(key(hover.x,hover.y))){
+    ctx.globalAlpha=.25;mark({...hover,p:turn,j:[.5,.5,.5,.5]});ctx.globalAlpha=1;
+    const[a,b]=P(hover.x,hover.y),t=`(${hover.x}, ${hover.y})`;ctx.font=`800 ${fs}px Pretendard,sans-serif`;
+    const tw=ctx.measureText(t).width+16,bx=Math.min(Wd-tw-4,Math.max(4,a-tw/2)),by=Math.max(4,b-c*.42-30);
+    ctx.fillStyle='#1f2430';ctx.beginPath();ctx.roundRect(bx,by,tw,26,13);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,bx+8,by+13.5);
+  }
+  if(over&&over.line){
+    const[a,b]=P(...over.line[0]),[e,f]=P(...over.line[K-1]),dx=e-a,dy=f-b,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,ext=c*.4;
+    ctx.strokeStyle=COL[over.w];ctx.globalAlpha=.85;ctx.lineWidth=Math.max(6,c*.09);ctx.beginPath();ctx.moveTo(a-ux*ext,b-uy*ext);ctx.quadraticCurveTo((a+e)/2+uy*c*.08,(b+f)/2-ux*c*.08,e+ux*ext,f+uy*ext);ctx.stroke();ctx.globalAlpha=1;
+  }
+}
+function mark(h,last){
+  const[a,b]=P(h.x,h.y),r=c*.3,j=h.j||[.5,.5,.5,.5],w=Math.max(4,c*.075);
+  ctx.strokeStyle=COL[h.p];ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';
+  if(h.p===0){ctx.beginPath();const s=-1.2+j[0]*.6,e=s+Math.PI*2.15;for(let t=s;t<=e;t+=.12){const rr=r*(1+.06*Math.sin(t*2+j[1]*6));const px=a+rr*Math.cos(t),py=b+rr*.95*Math.sin(t);t===s?ctx.moveTo(px,py):ctx.lineTo(px,py)}ctx.stroke()}
+  else{const q=r*.92;ctx.beginPath();ctx.moveTo(a-q,b-q+j[0]*4);ctx.quadraticCurveTo(a+(j[1]-.5)*8,b+(j[2]-.5)*8,a+q,b+q);ctx.moveTo(a+q,b-q+j[3]*4);ctx.quadraticCurveTo(a+(j[2]-.5)*8,b+(j[0]-.5)*8,a-q,b+q);ctx.stroke()}
+  if(last){ctx.save();ctx.strokeStyle='#1f243040';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(a,b,r*1.45,0,7);ctx.stroke();ctx.restore()}
+}
+function pick(e){const r=cv.getBoundingClientRect(),x=Math.round((e.clientX-r.left)/c-R-1),y=Math.round(R+1-(e.clientY-r.top)/c);return Math.abs(x)<=R&&Math.abs(y)<=R?{x,y}:null}
+cv.addEventListener('pointermove',e=>{const h=pick(e);if(JSON.stringify(h)!==JSON.stringify(hover)){hover=h;draw()}});
+cv.addEventListener('pointerleave',()=>{hover=null;draw()});
+cv.addEventListener('click',e=>{const h=pick(e);if(h)play(h.x,h.y)});
+$('#form').addEventListener('submit',e=>{e.preventDefault();const x=$('#ix').value,y=$('#iy').value;if(x===''||y==='')return;play(+x,+y);$('#ix').select()});
+$('#undo').addEventListener('click',()=>{if(!H.length)return;if(over&&over.w!==undefined)score[over.w==null?2:over.w]--;const k=$('#mode').value==='ai'&&H.length>=2&&turn===0?2:1;for(let i=0;i<k;i++){const h=H.pop();B.delete(key(h.x,h.y));turn=h.p}over=null;ui();draw()});
+$('#new').addEventListener('click',newGame);
+$('#sz').addEventListener('change',()=>{score=[0,0,0];newGame()});
+$('#mode').addEventListener('change',()=>{score=[0,0,0];newGame()});
+const ro=new ResizeObserver(size);ro.observe(note);
+if(document.fonts)document.fonts.ready.then(draw);
+newGame();
+}
+</script>
+</body>
+</html>

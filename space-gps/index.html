@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>탐사선 위치 찾기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+/* VOICE 우주 관제실 / IDEA 위성 신호로 좌표를 찾는 관제 화면 / PICTURE 3D 좌표 공간 자체 / COLOUR 심우주 남흑, 위성 4색, 탐사선 주황 / TYPE Galmuri11(눈누 갈무리) */
+:root{color-scheme:dark;--bg:#060a1a;--panel:#0d1530e6;--line:#24345f;--ink:#e6ecff;--mut:#8796c4;--hot:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Galmuri11,monospace;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:380px minmax(0,1fr);height:100vh;height:100dvh}
+.hud{display:flex;flex-direction:column;gap:12px;padding:16px;background:linear-gradient(#0b1430,#070c20);border-right:1px solid var(--line);overflow:auto}
+h1{font:700 26px/1.1 Galmuri11,monospace;margin:2px 0 4px;color:#fff;display:flex;align-items:center;gap:10px}
+h1 i{width:14px;height:14px;border-radius:50%;background:var(--hot);box-shadow:0 0 12px var(--hot);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.box{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#0a1128}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select,button,input{font:inherit;color:inherit}
+select,.b{height:44px;border-radius:6px;border:1px solid var(--line);background:#111c3d;padding:0 10px;cursor:pointer}
+.b.hot{background:var(--hot);border-color:var(--hot);color:#1a0b00;font-weight:700}
+.tog{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#111c3d;cursor:pointer}
+.tog input{width:18px;height:18px;accent-color:var(--hot)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.sats{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.sats li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-variant-numeric:tabular-nums}
+.dot{width:12px;height:12px;border-radius:2px}
+.sats b{font-size:17px}
+.inp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:end}
+.inp label{display:grid;gap:2px;font-size:13px;color:var(--mut)}
+.inp input{height:46px;border-radius:6px;border:1px solid var(--line);background:#050a1c;text-align:center;font-size:20px;font-weight:700;width:100%}
+.inp .b{height:46px}
+.log{flex:1;min-height:120px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+th{color:var(--mut);font-weight:400;text-align:right;padding:4px}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 4px;border-top:1px solid #18244a;text-align:right;white-space:nowrap}
+td.ok{color:#7dffb0}
+.view{position:relative;overflow:hidden}
+.view canvas{display:block}
+.lab{font:12px/1 Galmuri11,monospace;color:#cfd8ff;pointer-events:none;text-shadow:0 0 4px #000}
+.lab.ax{font-size:16px;font-weight:700}
+.cams{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.cams .b{height:38px;background:#0d1530cc}
+.banner{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--hot);color:#1a0b00;padding:12px 22px;border-radius:6px;font-size:20px;font-weight:700;display:none;white-space:nowrap;box-shadow:0 0 40px #ff8a3d88}
+.banner.on{display:block}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto}.view{order:-1;height:62vh}.hud{border-right:0;border-top:1px solid var(--line)}.log{max-height:none}}
+</style>
+<div class="app">
+  <aside class="hud">
+    <h1><i></i>탐사선 위치 찾기</h1>
+    <div class="set">
+      <select id="size" aria-label="공간"><option value="5">0 ~ 5</option><option value="10" selected>0 ~ 10</option></select>
+      <select id="nsat" aria-label="위성 수"><option value="2">위성 2개</option><option value="3">위성 3개</option><option value="4" selected>위성 4개</option></select>
+      <select id="fmt" aria-label="거리"><option value="dec">거리 소수</option><option value="sqrt">거리 √</option></select>
+      <label class="tog"><input type="checkbox" id="sph">거리 구</label>
+      <label class="tog"><input type="checkbox" id="det">탐지기</label>
+      <button class="b" id="give">정답 보기</button>
+    </div>
+    <div class="box"><ul class="sats" id="sats"></ul></div>
+    <form class="inp" id="form" autocomplete="off">
+      <label>x<input id="ix" type="number" inputmode="numeric" step="1"></label>
+      <label>y<input id="iy" type="number" inputmode="numeric" step="1"></label>
+      <label>z<input id="iz" type="number" inputmode="numeric" step="1"></label>
+      <button class="b hot" type="submit">탐색</button>
+    </form>
+    <div class="box log"><table><thead id="lh"></thead><tbody id="lb"></tbody></table></div>
+    <button class="b" id="new">새 게임</button>
+  </aside>
+  <section class="view" id="view">
+    <div class="load" id="load">LOADING</div>
+    <div class="cams"><button class="b" data-v="3d">3D</button><button class="b" data-v="xy">위</button><button class="b" data-v="xz">앞</button><button class="b" data-v="yz">옆</button></div>
+    <div class="banner" id="banner"></div>
+  </section>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+{
+const $=s=>document.querySelector(s);
+const view=$('#view');$('#load').remove();
+const SC=[0xffc94d,0xff5fa2,0x4ff0d0,0xa98bff],SCs=['#ffc94d','#ff5fa2','#4ff0d0','#a98bff'];
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));view.prepend(renderer.domElement);
+const lr=new CSS2DRenderer();lr.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';view.appendChild(lr.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x060a1a);
+const cam=new THREE.PerspectiveCamera(45,1,.1,500);cam.up.set(0,0,1);
+const ctr=new OrbitControls(cam,renderer.domElement);ctr.enableDamping=true;
+scene.add(new THREE.AmbientLight(0xffffff,.7));const dl=new THREE.DirectionalLight(0xffffff,1.4);dl.position.set(5,-8,12);scene.add(dl);
+{const g=new THREE.BufferGeometry(),p=[];for(let i=0;i<1500;i++){const v=new THREE.Vector3().randomDirection().multiplyScalar(120+Math.random()*80);p.push(v.x,v.y,v.z)}
+ g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x9fb0ff,size:.35})))}
+let world=new THREE.Group();scene.add(world);
+let N=10,T,S=[],G=[],done=false,dyn=new THREE.Group();scene.add(dyn);
+const lab=(t,cls,col)=>{const d=document.createElement('div');d.className='lab '+(cls||'');d.textContent=t;if(col)d.style.color=col;return new CSS2DObject(d)};
+const ri=n=>Math.floor(Math.random()*(n+1));
+function clear(g){for(const o of [...g.children]){g.remove(o);o.traverse(c=>{if(c.element)c.element.remove();c.geometry&&c.geometry.dispose();c.material&&c.material.dispose()})}}
+function line(a,b,col,dash,op=1){const g=new THREE.BufferGeometry().setFromPoints([a,b]);const m=dash?new THREE.LineDashedMaterial({color:col,dashSize:.3,gapSize:.2,transparent:true,opacity:op}):new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op});const l=new THREE.Line(g,m);if(dash)l.computeLineDistances();return l}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function buildWorld(){
+  clear(world);
+  const grid=new THREE.GridHelper(N,N,0x3a4f8f,0x1c2a55);grid.rotation.x=Math.PI/2;grid.position.set(N/2,N/2,0);world.add(grid);
+  const box=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(N,N,N)),new THREE.LineBasicMaterial({color:0x2a3d77,transparent:true,opacity:.6}));box.position.set(N/2,N/2,N/2);world.add(box);
+  const ax=[[V(1,0,0),0xff6b6b,'x'],[V(0,1,0),0x4ee08a,'y'],[V(0,0,1),0x4db5ff,'z']];
+  for(const[d,c,n]of ax){
+    const end=d.clone().multiplyScalar(N+1.2);world.add(line(V(0,0,0),end,c));
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(.18,.5,12),new THREE.MeshBasicMaterial({color:c}));cone.position.copy(end);cone.quaternion.setFromUnitVectors(V(0,1,0),d);world.add(cone);
+    const l=lab(n,'ax','#'+c.toString(16).padStart(6,'0'));l.position.copy(end.clone().add(d.clone().multiplyScalar(.6)));world.add(l);
+    const st=N>5?5:1;for(let i=st;i<=N;i+=st){const t=lab(String(i));t.position.copy(d.clone().multiplyScalar(i)).add(n==='z'?V(-.5,-.5,0):n==='x'?V(0,-.6,0):V(-.6,0,0));world.add(t)}
+  }
+  const o=lab('O');o.position.set(.5,-.5,-.5);world.add(o);
+}
+function satMesh(c){
+  const g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.35,metalness:.3,roughness:.4});
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(.45,.45,.45),m));
+  const pm=new THREE.MeshStandardMaterial({color:0x2b4fb8,emissive:0x0a1a55,metalness:.6,roughness:.3});
+  for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.9,.04,.38),pm);p.position.x=s*.72;g.add(p)}
+  return g;
+}
+const d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;
+const fmt=s=>{const r=Math.sqrt(s);if(Number.isInteger(r))return String(r);return $('#fmt').value==='sqrt'?'√'+s:r.toFixed(2)};
+function newGame(){
+  N=+$('#size').value;const k=+$('#nsat').value;
+  S=[V(0,0,0),V(N,0,0),V(0,N,0),V(0,0,N)].slice(0,k);
+  do{T=V(ri(N),ri(N),ri(N))}while(S.some(s=>s.equals(T)));
+  G=[];done=false;$('#banner').classList.remove('on');
+  for(const id of['ix','iy','iz']){const e=$('#'+id);e.min=0;e.max=N;e.value=''}
+  buildWorld();setView('3d',true);render();
+}
+function render(){
+  clear(dyn);
+  $('#sats').innerHTML=S.map((s,i)=>`<li><span class="dot" style="background:${SCs[i]}"></span><span>S${i+1} (${s.x}, ${s.y}, ${s.z})</span><b style="color:${SCs[i]}">${fmt(d2(s,T))}</b></li>`).join('');
+  const det=$('#det').checked;
+  $('#lh').innerHTML=`<tr><th>#</th><th>(x, y, z)</th>${S.map((s,i)=>`<th style="color:${SCs[i]}">S${i+1}</th>`).join('')}${det?'<th>탐사선</th>':''}</tr>`;
+  $('#lb').innerHTML=G.map((g,j)=>`<tr><td>${j+1}</td><td>(${g.x}, ${g.y}, ${g.z})</td>${S.map(s=>{const a=d2(s,g),b=d2(s,T);return`<td class="${a===b?'ok':''}">${fmt(a)}</td>`}).join('')}${det?`<td>${fmt(d2(g,T))}</td>`:''}</tr>`).reverse().join('');
+  S.forEach((s,i)=>{
+    const m=satMesh(SC[i]);m.position.copy(s);dyn.add(m);
+    const l=lab(`S${i+1}`,'',SCs[i]);l.position.copy(s).add(V(0,0,.7));dyn.add(l);
+    if($('#sph').checked){const r=Math.sqrt(d2(s,T));const sp=new THREE.Mesh(new THREE.SphereGeometry(r,48,32),new THREE.MeshBasicMaterial({color:SC[i],transparent:true,opacity:.1,depthWrite:false,side:THREE.DoubleSide}));sp.position.copy(s);dyn.add(sp);
+}
+  });
+  G.forEach((g,j)=>{
+    const last=j===G.length-1;
+    const m=new THREE.Mesh(new THREE.SphereGeometry(last?.24:.16,20,14),new THREE.MeshStandardMaterial({color:last?0xffffff:0x8090c0,emissive:last?0x6070a0:0x101830}));m.position.copy(g);dyn.add(m);
+    if(last){
+      dyn.add(line(g,V(g.x,g.y,0),0xffffff,true,.7));
+      const f=new THREE.Mesh(new THREE.RingGeometry(.15,.25,24),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.7}));f.position.set(g.x,g.y,.01);dyn.add(f);
+      S.forEach((s,i)=>dyn.add(line(g,s,SC[i],true,.55)));
+      const l=lab(`(${g.x}, ${g.y}, ${g.z})`);l.position.copy(g).add(V(0,0,.6));dyn.add(l);
+    }else{const l=lab(String(j+1));l.element.style.opacity=.6;l.position.copy(g).add(V(0,0,.4));dyn.add(l)}
+  });
+  if(done){
+    const p=new THREE.Group();
+    const b=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshStandardMaterial({color:0xff8a3d,emissive:0xff5a00,emissiveIntensity:.8}));p.add(b);
+    const halo=new THREE.Mesh(new THREE.SphereGeometry(.9,24,16),new THREE.MeshBasicMaterial({color:0xff8a3d,transparent:true,opacity:.18,depthWrite:false}));p.add(halo);
+    p.position.copy(T);p.userData.spin=true;dyn.add(p);
+    const l=lab(`(${T.x}, ${T.y}, ${T.z})`,'','#ff8a3d');l.position.copy(T).add(V(0,0,1.1));dyn.add(l);
+  }
+}
+function guess(x,y,z){
+  if(done)return;
+  if(![x,y,z].every(v=>Number.isInteger(v)&&v>=0&&v<=N))return;
+  const g=V(x,y,z);G.push(g);
+  if(g.equals(T)){done=true;const b=$('#banner');b.textContent=`${G.length}번 만에 발견!`;b.classList.add('on')}
+  render();
+}
+let anim=null;
+function setView(v,now){
+  const c=V(N/2,N/2,N/2),D=N*2.3;
+  const pos={'3d':V(N*2.55,N*1.75,N*1.6),xy:V(N/2,N/2-.001,N/2+D),xz:V(N/2,N/2-D,N/2),yz:V(N/2+D,N/2,N/2)}[v];
+  const tgt=v==='3d'?V(N*.42,N*.5,N*.38):c;
+  if(now){cam.position.copy(pos);ctr.target.copy(tgt);ctr.update();return}
+  anim={p0:cam.position.clone(),t0:ctr.target.clone(),p1:pos,t1:tgt,s:performance.now()};
+}
+function size(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);lr.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(view);
+renderer.setAnimationLoop(t=>{
+  if(anim){let k=Math.min(1,(performance.now()-anim.s)/600);k=1-(1-k)**3;cam.position.lerpVectors(anim.p0,anim.p1,k);ctr.target.lerpVectors(anim.t0,anim.t1,k);if(k>=1)anim=null}
+  dyn.children.forEach(o=>{if(o.userData.spin)o.rotation.z=t/600});
+  ctr.update();renderer.render(scene,cam);lr.render(scene,cam);
+});
+$('#form').addEventListener('submit',e=>{e.preventDefault();const v=['ix','iy','iz'].map(i=>$('#'+i).value);if(v.includes(''))return;guess(...v.map(Number));$('#ix').select()});
+$('#new').addEventListener('click',newGame);
+['size','nsat'].forEach(i=>$('#'+i).addEventListener('change',newGame));
+['fmt','sph','det'].forEach(i=>$('#'+i).addEventListener('change',render));
+$('#give').addEventListener('click',()=>{if(done)return;done=true;const b=$('#banner');b.textContent=`(${T.x}, ${T.y}, ${T.z})`;b.classList.add('on');render()});
+document.querySelectorAll('.cams .b').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+size();newGame();
+}
+</script>
+</body>
+</html>
